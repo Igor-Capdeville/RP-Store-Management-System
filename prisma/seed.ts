@@ -106,7 +106,38 @@ async function seedProducts() {
   console.log(`\nSeed complete. ${products.length} products processed.`);
 }
 
-seedProducts()
+import bcryptjs from "bcryptjs";
+
+async function seedAdmin() {
+  console.log("Seeding default admin...");
+  const adminEmail = "admin@blacksmith.com";
+  
+  const existingAdmin = await prisma.user.findUnique({
+    where: { email: adminEmail },
+  });
+
+  if (!existingAdmin) {
+    const passwordHash = await bcryptjs.hash("admin123", 10);
+    await prisma.user.create({
+      data: {
+        name: "Admin",
+        email: adminEmail,
+        passwordHash,
+        role: "ADMIN",
+      },
+    });
+    console.log(`Created default admin user: ${adminEmail} / admin123`);
+  } else {
+    console.log("Default admin user already exists. Skipping.");
+  }
+}
+
+async function main() {
+  await seedAdmin();
+  await seedProducts();
+}
+
+main()
   .catch((e) => {
     console.error(e);
     process.exit(1);

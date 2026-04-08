@@ -1,12 +1,16 @@
-import { auth } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { getToken } from "next-auth/jwt";
 
-export default auth(function middleware(
-  req: NextRequest & { auth: { user?: { role?: string } } | null }
-) {
+export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  const session = req.auth;
+  
+  const token = await getToken({ 
+    req, 
+    secret: process.env.NEXTAUTH_SECRET || "default_secret_for_build" // Need a fallback so build doesn't crash if env missing
+  });
+  
+  const session = token ? { user: { role: token.role as string } } : null;
 
   // API routes (except /api/auth) — return JSON errors
   if (pathname.startsWith("/api/") && !pathname.startsWith("/api/auth")) {
@@ -41,13 +45,11 @@ export default auth(function middleware(
   }
 
   return NextResponse.next();
-});
+}
 
 export const config = {
   matcher: [
-    // Match all API routes except /api/auth
     "/api/((?!auth).*)",
-    // Match protected page routes
     "/orders/:path*",
     "/inventory/:path*",
     "/admin/:path*",

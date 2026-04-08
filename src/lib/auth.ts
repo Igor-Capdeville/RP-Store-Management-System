@@ -132,15 +132,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
 
     async session({ session, token }) {
-      (session.user as unknown as {
-        id: string;
-        email: string;
-        role: "NONE" | "EMPLOYEE" | "MANAGER" | "ADMIN";
-      }) = {
-        id: token.userId as string,
-        email: token.email as string,
-        role: (token.role as "NONE" | "EMPLOYEE" | "MANAGER" | "ADMIN") ?? "NONE",
-      };
+      session.user.id = token.userId as string;
+      session.user.email = token.email as string;
+      session.user.role = (token.role as "NONE" | "EMPLOYEE" | "MANAGER" | "ADMIN") ?? "NONE";
       return session;
     },
   },

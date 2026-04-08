@@ -3,25 +3,60 @@
 @tailwind utilities;
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-parchment: #f4e8d1;
+  --color-parchment-dark: #e0d0b0;
+  --color-leather: #3d2314;
+  --color-leather-dark: #2b170c;
+  --color-leather-light: #5c3a21;
+  --color-ink: #1a1a1a;
+  --color-rust: #8b3a2b;
 }
 
 body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--color-parchment);
+  color: var(--color-ink);
+  /* Subtle parchment grain effect */
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(0, 0, 0, 0.02) 25%,
+    transparent 25%,
+    transparent 75%,
+    rgba(0, 0, 0, 0.02) 75%,
+    rgba(0, 0, 0, 0.02)
+  ), repeating-linear-gradient(
+    -45deg,
+    rgba(0, 0, 0, 0.02) 25%,
+    transparent 25%,
+    transparent 75%,
+    rgba(0, 0, 0, 0.02) 75%,
+    rgba(0, 0, 0, 0.02)
+  );
+  background-size: 20px 20px;
 }
 
 @layer utilities {
-  .text-balance {
-    text-wrap: balance;
+  .border-western {
+    @apply border-2 border-leather border-opacity-70;
+  }
+  .bg-leather-stamp {
+    @apply bg-leather text-parchment border-2 border-leather-dark shadow-western;
+  }
+  .btn-western {
+    @apply px-4 py-2 bg-parchment border border-leather-light text-ink shadow-western font-rye tracking-wide hover:bg-parchment-dark active:translate-y-1 active:translate-x-1 active:shadow-none transition-all;
+  }
+  .btn-western-primary {
+    @apply px-4 py-2 bg-leather border border-leather-dark text-parchment shadow-western font-rye tracking-wide hover:bg-leather-light active:translate-y-1 active:translate-x-1 active:shadow-none transition-all;
+  }
+  .input-western {
+    @apply bg-transparent border-b-2 border-leather-light focus:border-rust outline-none font-typewriter px-2 py-1 placeholder-ink placeholder-opacity-50 focus:bg-white/30 transition-all;
+  }
+  .text-title {
+    font-family: var(--font-rye), serif;
+  }
+  .text-typewriter {
+    font-family: var(--font-special-elite), monospace;
+  }
+  .text-body {
+    font-family: var(--font-inter), sans-serif;
   }
 }

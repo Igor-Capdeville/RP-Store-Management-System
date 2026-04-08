@@ -1,0 +1,362 @@
+"use client";
+
+import { useState } from "react";
+
+type Role = "NONE" | "EMPLOYEE" | "MANAGER" | "ADMIN";
+
+interface User {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: Role;
+  disabled: boolean;
+  createdAt: string;
+}
+
+interface Product {
+  id: string;
+  name: string;
+  category: string;
+  ourPrice: number;
+  defaultPrice: number;
+  isActive: boolean;
+}
+
+interface Order {
+  id: string;
+  customerName: string;
+  status: string;
+  total: number;
+  depositRequired: boolean;
+  depositPaid: boolean;
+  createdAt: string;
+  createdBy: string;
+  itemCount: number;
+}
+
+interface Props {
+  users: User[];
+  products: Product[];
+  orders: Order[];
+  currentUserRole: string;
+}
+
+const ROLE_LABELS: Record<Role, string> = {
+  NONE: "Awaiting",
+  EMPLOYEE: "Employee",
+  MANAGER: "Manager",
+  ADMIN: "Admin",
+};
+
+const STATUS_COLORS: Record<string, string> = {
+  PENDING: "bg-rust/20 text-rust",
+  IN_PROGRESS: "bg-leather/30 text-leather-dark",
+  COMPLETED: "bg-leather/20 text-leather-dark",
+  CANCELLED: "bg-ink/20 text-ink",
+};
+
+type Tab = "users" | "products" | "orders";
+
+export default function AdminPanel({ users: initialUsers, products: initialProducts, orders, currentUserRole }: Props) {
+  const [tab, setTab] = useState<Tab>("users");
+  const [users, setUsers] = useState(initialUsers);
+  const [products, setProducts] = useState(initialProducts);
+  const [saving, setSaving] = useState<string | null>(null);
+  const [editingProduct, setEditingProduct] = useState<string | null>(null);
+  const [editPrices, setEditPrices] = useState<{ ourPrice: string; defaultPrice: string }>({ ourPrice: "", defaultPrice: "" });
+
+  async function updateUserRole(userId: string, role: Role) {
+    setSaving(userId);
+    try {
+      const res = await fetch(`/api/users/${userId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role }),
+      });
+      if (res.ok) {
+        setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, role } : u)));
+      }
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  async function toggleUserDisabled(userId: string, disabled: boolean) {
+    setSaving(userId);
+    try {
+      const res = await fetch(`/api/users/${userId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ disabled }),
+      });
+      if (res.ok) {
+        setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, disabled } : u)));
+      }
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  function startEditProduct(product: Product) {
+    setEditingProduct(product.id);
+    setEditPrices({ ourPrice: product.ourPrice.toFixed(2), defaultPrice: product.defaultPrice.toFixed(2) });
+  }
+
+  async function saveProduct(productId: string) {
+    setSaving(productId);
+    try {
+      const res = await fetch(`/api/products/${productId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ourPrice: parseFloat(editPrices.ourPrice).toFixed(2),
+          defaultPrice: parseFloat(editPrices.defaultPrice).toFixed(2),
+        }),
+      });
+      if (res.ok) {
+        setProducts((prev) =>
+          prev.map((p) =>
+            p.id === productId
+              ? { ...p, ourPrice: parseFloat(editPrices.ourPrice), defaultPrice: parseFloat(editPrices.defaultPrice) }
+              : p
+          )
+        );
+        setEditingProduct(null);
+      }
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  async function updateOrderStatus(orderId: string, status: string) {
+    setSaving(orderId);
+    try {
+      await fetch(`/api/orders/${orderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  const tabs: { key: Tab; label: string }[] = [
+    { key: "users", label: "Staff Roster" },
+    { key: "products", label: "Price Ledger" },
+    { key: "orders", label: "Order Registry" },
+  ];
+
+  return (
+    <div className="space-y-4">
+      {/* Tab bar */}
+      <div className="flex gap-1 border-b border-leather-light">
+        {tabs.map((t) => (
+          <button
+            key={t.key}
+            onClick={() => setTab(t.key)}
+            className={`px-4 py-2 font-rye text-sm transition-all border-b-2 -mb-px ${
+              tab === t.key
+                ? "border-leather-dark text-leather-dark"
+                : "border-transparent text-leather hover:text-leather-dark"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* USERS TAB */}
+      {tab === "users" && (
+        <div className="overflow-x-auto rounded border border-leather-light">
+          <table className="w-full font-typewriter text-sm">
+            <thead className="bg-leather text-parchment">
+              <tr>
+                <th className="text-left px-3 py-2 font-rye font-normal">Name</th>
+                <th className="text-left px-3 py-2 font-rye font-normal">Email</th>
+                <th className="text-center px-3 py-2 font-rye font-normal">Role</th>
+                <th className="text-center px-3 py-2 font-rye font-normal">Status</th>
+                <th className="text-center px-3 py-2 font-rye font-normal">Joined</th>
+                {currentUserRole === "ADMIN" && <th className="px-3 py-2"></th>}
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((user, idx) => (
+                <tr key={user.id} className={`border-t border-leather-light ${idx % 2 === 0 ? "bg-parchment" : "bg-parchment-dark"}`}>
+                  <td className="px-3 py-2 text-leather-dark font-semibold">{user.name ?? "—"}</td>
+                  <td className="px-3 py-2 text-leather text-xs">{user.email}</td>
+                  <td className="px-3 py-2 text-center">
+                    {currentUserRole === "ADMIN" ? (
+                      <select
+                        value={user.role}
+                        disabled={saving === user.id}
+                        onChange={(e) => updateUserRole(user.id, e.target.value as Role)}
+                        className="bg-parchment border border-leather-light rounded px-2 py-0.5 font-typewriter text-xs focus:border-leather outline-none"
+                      >
+                        {(["NONE", "EMPLOYEE", "MANAGER", "ADMIN"] as Role[]).map((r) => (
+                          <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span className="text-xs">{ROLE_LABELS[user.role]}</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2 text-center">
+                    <span className={`text-xs px-2 py-0.5 rounded ${user.disabled ? "bg-rust/20 text-rust" : "bg-leather/20 text-leather-dark"}`}>
+                      {user.disabled ? "Suspended" : "Active"}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2 text-center text-leather/60 text-xs">
+                    {new Date(user.createdAt).toLocaleDateString()}
+                  </td>
+                  {currentUserRole === "ADMIN" && (
+                    <td className="px-3 py-2 text-center">
+                      <button
+                        onClick={() => toggleUserDisabled(user.id, !user.disabled)}
+                        disabled={saving === user.id}
+                        className="text-xs underline text-leather hover:text-rust disabled:opacity-50"
+                      >
+                        {user.disabled ? "Reinstate" : "Suspend"}
+                      </button>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* PRODUCTS TAB */}
+      {tab === "products" && (
+        <div className="overflow-x-auto rounded border border-leather-light">
+          <table className="w-full font-typewriter text-sm">
+            <thead className="bg-leather text-parchment">
+              <tr>
+                <th className="text-left px-3 py-2 font-rye font-normal">Item</th>
+                <th className="text-left px-3 py-2 font-rye font-normal">Category</th>
+                <th className="text-right px-3 py-2 font-rye font-normal">Our Price</th>
+                <th className="text-right px-3 py-2 font-rye font-normal">Default Price</th>
+                <th className="px-3 py-2"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {products.map((p, idx) => {
+                const isEditing = editingProduct === p.id;
+                return (
+                  <tr key={p.id} className={`border-t border-leather-light ${idx % 2 === 0 ? "bg-parchment" : "bg-parchment-dark"}`}>
+                    <td className="px-3 py-2 text-leather-dark font-semibold">{p.name}</td>
+                    <td className="px-3 py-2 text-leather text-xs">{p.category}</td>
+                    <td className="px-3 py-2 text-right">
+                      {isEditing ? (
+                        <input
+                          type="number" step={0.01} min={0}
+                          value={editPrices.ourPrice}
+                          onChange={(e) => setEditPrices((prev) => ({ ...prev, ourPrice: e.target.value }))}
+                          className="w-20 bg-parchment border border-leather rounded px-1 py-0.5 text-right outline-none"
+                        />
+                      ) : (
+                        <span>${p.ourPrice.toFixed(2)}</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2 text-right text-leather/60">
+                      {isEditing ? (
+                        <input
+                          type="number" step={0.01} min={0}
+                          value={editPrices.defaultPrice}
+                          onChange={(e) => setEditPrices((prev) => ({ ...prev, defaultPrice: e.target.value }))}
+                          className="w-20 bg-parchment border border-leather rounded px-1 py-0.5 text-right outline-none"
+                        />
+                      ) : (
+                        <span>${p.defaultPrice.toFixed(2)}</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2 text-center">
+                      {isEditing ? (
+                        <div className="flex gap-1 justify-center">
+                          <button
+                            onClick={() => saveProduct(p.id)}
+                            disabled={saving === p.id}
+                            className="text-xs bg-leather text-parchment px-2 py-0.5 rounded hover:bg-leather-dark disabled:opacity-50"
+                          >
+                            Save
+                          </button>
+                          <button onClick={() => setEditingProduct(null)} className="text-xs bg-parchment-dark text-leather border border-leather-light px-2 py-0.5 rounded">
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button onClick={() => startEditProduct(p)} className="text-xs text-leather hover:text-leather-dark underline">
+                          Edit
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* ORDERS TAB */}
+      {tab === "orders" && (
+        <div className="overflow-x-auto rounded border border-leather-light">
+          <table className="w-full font-typewriter text-sm">
+            <thead className="bg-leather text-parchment">
+              <tr>
+                <th className="text-left px-3 py-2 font-rye font-normal">ID</th>
+                <th className="text-left px-3 py-2 font-rye font-normal">Customer</th>
+                <th className="text-left px-3 py-2 font-rye font-normal">By</th>
+                <th className="text-center px-3 py-2 font-rye font-normal">Items</th>
+                <th className="text-right px-3 py-2 font-rye font-normal">Total</th>
+                <th className="text-center px-3 py-2 font-rye font-normal">Deposit</th>
+                <th className="text-center px-3 py-2 font-rye font-normal">Status</th>
+                <th className="text-center px-3 py-2 font-rye font-normal">Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              {orders.map((order, idx) => (
+                <tr key={order.id} className={`border-t border-leather-light ${idx % 2 === 0 ? "bg-parchment" : "bg-parchment-dark"}`}>
+                  <td className="px-3 py-2 text-leather/60 text-xs font-mono">#{order.id.slice(-6)}</td>
+                  <td className="px-3 py-2 text-leather-dark font-semibold">{order.customerName}</td>
+                  <td className="px-3 py-2 text-leather text-xs">{order.createdBy}</td>
+                  <td className="px-3 py-2 text-center text-leather">{order.itemCount}</td>
+                  <td className="px-3 py-2 text-right text-leather-dark font-bold">${order.total.toFixed(2)}</td>
+                  <td className="px-3 py-2 text-center">
+                    {order.depositRequired ? (
+                      <span className={`text-xs px-1 rounded ${order.depositPaid ? "text-leather-dark" : "text-rust"}`}>
+                        {order.depositPaid ? "Paid" : "Due"}
+                      </span>
+                    ) : (
+                      <span className="text-xs text-leather/40">—</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2 text-center">
+                    <select
+                      defaultValue={order.status}
+                      onChange={(e) => updateOrderStatus(order.id, e.target.value)}
+                      className={`text-xs px-2 py-0.5 rounded border-0 outline-none ${STATUS_COLORS[order.status] ?? ""}`}
+                    >
+                      {["PENDING", "IN_PROGRESS", "COMPLETED", "CANCELLED"].map((s) => (
+                        <option key={s} value={s}>{s.replace("_", " ")}</option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className="px-3 py-2 text-center text-leather/60 text-xs">
+                    {new Date(order.createdAt).toLocaleDateString()}
+                  </td>
+                </tr>
+              ))}
+              {orders.length === 0 && (
+                <tr>
+                  <td colSpan={8} className="px-3 py-8 text-center font-typewriter italic text-leather/60">No orders yet.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -101,17 +101,18 @@ model Order {
 }
 
 model OrderItem {
-  id          String   @id @default(cuid())
-  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  orderId     String
-  product     Product  @relation(fields: [productId], references: [id])
-  productId   String
-  productName String
-  unitPrice   Decimal  @db.Decimal(10, 2)
-  quantity    Int
-  lineTotal   Decimal  @db.Decimal(10, 2)
-  isRepair    Boolean  @default(false)
-  laborFee    Decimal? @db.Decimal(10, 2)
+  id            String   @id @default(cuid())
+  order         Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderId       String
+  product       Product  @relation(fields: [productId], references: [id])
+  productId     String
+  productName   String
+  unitPrice     Decimal  @db.Decimal(10, 2)
+  quantity      Int
+  quantityReady Int      @default(0)
+  lineTotal     Decimal  @db.Decimal(10, 2)
+  isRepair      Boolean  @default(false)
+  laborFee      Decimal? @db.Decimal(10, 2)
 }
 
 model AuditLog {
