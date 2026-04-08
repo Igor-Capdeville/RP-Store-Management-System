@@ -196,22 +196,17 @@ export async function DELETE(
 
   const order = await prisma.order.findUnique({ where: { id: params.id } });
   if (!order) return Response.json({ error: "Order not found" }, { status: 404 });
-  if (order.status === "CANCELLED") {
-    return Response.json({ error: "Already cancelled" }, { status: 400 });
-  }
 
-  const updated = await prisma.order.update({
+  await prisma.order.delete({
     where: { id: params.id },
-    data: { status: "CANCELLED" },
   });
 
   await createAuditLog({
     actor: session.user.email,
-    action: "ORDER_CANCELLED",
+    action: "ORDER_DELETED",
     target: params.id,
-    before: { status: order.status },
-    after: { status: "CANCELLED" },
+    before: { status: order.status, total: Number(order.total) },
   });
 
-  return Response.json({ order: updated });
+  return Response.json({ success: true });
 }

@@ -57,10 +57,11 @@ const STATUS_COLORS: Record<string, string> = {
 
 type Tab = "users" | "products" | "orders";
 
-export default function AdminPanel({ users: initialUsers, products: initialProducts, orders, currentUserRole }: Props) {
+export default function AdminPanel({ users: initialUsers, products: initialProducts, orders: initialOrders, currentUserRole }: Props) {
   const [tab, setTab] = useState<Tab>("users");
   const [users, setUsers] = useState(initialUsers);
   const [products, setProducts] = useState(initialProducts);
+  const [orders, setOrders] = useState(initialOrders);
   const [saving, setSaving] = useState<string | null>(null);
   const [editingProduct, setEditingProduct] = useState<string | null>(null);
   const [editPrices, setEditPrices] = useState<{ ourPrice: string; defaultPrice: string }>({ ourPrice: "", defaultPrice: "" });
@@ -136,6 +137,22 @@ export default function AdminPanel({ users: initialUsers, products: initialProdu
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
       });
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status } : o)));
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  async function deleteOrder(orderId: string) {
+    if (!confirm("Are you sure you want to PERMANENTLY delete this order? This cannot be undone.")) return;
+    setSaving(orderId);
+    try {
+      const res = await fetch(`/api/orders/${orderId}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        setOrders((prev) => prev.filter((o) => o.id !== orderId));
+      }
     } finally {
       setSaving(null);
     }
@@ -311,8 +328,9 @@ export default function AdminPanel({ users: initialUsers, products: initialProdu
                 <th className="text-center px-3 py-2 font-rye font-normal">Items</th>
                 <th className="text-right px-3 py-2 font-rye font-normal">Total</th>
                 <th className="text-center px-3 py-2 font-rye font-normal">Deposit</th>
-                <th className="text-center px-3 py-2 font-rye font-normal">Status</th>
+                 <th className="text-center px-3 py-2 font-rye font-normal">Status</th>
                 <th className="text-center px-3 py-2 font-rye font-normal">Date</th>
+                <th className="px-3 py-2"></th>
               </tr>
             </thead>
             <tbody>
@@ -343,8 +361,18 @@ export default function AdminPanel({ users: initialUsers, products: initialProdu
                       ))}
                     </select>
                   </td>
-                  <td className="px-3 py-2 text-center text-leather/60 text-xs">
+                   <td className="px-3 py-2 text-center text-leather/60 text-xs">
                     {new Date(order.createdAt).toLocaleDateString()}
+                  </td>
+                  <td className="px-3 py-2 text-center">
+                    <button
+                      onClick={() => deleteOrder(order.id)}
+                      disabled={saving === order.id}
+                      className="text-xs text-rust hover:text-ink transition-colors disabled:opacity-50"
+                      title="Delete Order Permanently"
+                    >
+                      🗑️
+                    </button>
                   </td>
                 </tr>
               ))}

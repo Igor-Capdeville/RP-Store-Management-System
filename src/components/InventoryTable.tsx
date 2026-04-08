@@ -86,7 +86,10 @@ export default function InventoryTable({ items, isManager }: Props) {
     <div className="space-y-3">
       {/* Stats */}
       <div className="flex gap-3 flex-wrap">
-        <div className="bg-parchment border border-leather-light rounded px-4 py-2 text-center">
+        <div
+          className={`bg-parchment border rounded px-4 py-2 text-center cursor-pointer transition-colors ${filterStock === "all" ? "border-leather" : "border-leather-light"}`}
+          onClick={() => setFilterStock("all")}
+        >
           <p className="font-rye text-leather-dark text-xl">{items.length}</p>
           <p className="font-typewriter text-xs text-leather">Total Products</p>
         </div>

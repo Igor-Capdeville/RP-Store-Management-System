@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 
 interface OrderItem {
@@ -50,7 +50,20 @@ export default function OrderList({ orders: initialOrders, isManager }: Props) {
   const [orders, setOrders] = useState(initialOrders);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const router = useRouter();
+
+  // Sync state with props when server refetches (e.g. after adding an order)
+  useEffect(() => {
+    setOrders(initialOrders);
+  }, [initialOrders]);
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    router.refresh();
+    // Simulate a bit of delay for UX feedback
+    setTimeout(() => setIsRefreshing(false), 800);
+  };
 
   function toggleExpand(orderId: string) {
     setExpanded((prev) => (prev === orderId ? null : orderId));
@@ -140,14 +153,34 @@ export default function OrderList({ orders: initialOrders, isManager }: Props) {
 
   if (orders.length === 0) {
     return (
-      <p className="font-typewriter italic text-leather/60 text-sm py-4 text-center">
-        No active orders.
-      </p>
+      <div className="flex flex-col items-center justify-center py-12 bg-parchment/50 border border-dashed border-leather-light rounded">
+        <p className="font-typewriter italic text-leather/60 text-sm mb-4">
+          No active orders in the ledger.
+        </p>
+        <button
+          onClick={handleRefresh}
+          className="text-xs font-typewriter underline text-leather hover:text-leather-dark flex items-center gap-1"
+        >
+          <span className={isRefreshing ? "animate-spin" : ""}>↻</span>
+          Check for updates
+        </button>
+      </div>
     );
   }
 
   return (
     <div className="space-y-3">
+      {/* Manual Refresh Bar */}
+      <div className="flex justify-end pr-1">
+        <button
+          onClick={handleRefresh}
+          disabled={isRefreshing}
+          className="text-[10px] font-typewriter uppercase tracking-widest text-leather/40 hover:text-leather-dark flex items-center gap-1 transition-colors"
+        >
+          <span className={isRefreshing ? "animate-spin" : ""}>↻</span>
+          {isRefreshing ? "Checking..." : "Sync Ledger"}
+        </button>
+      </div>
       {orders.map((order) => {
         const isOpen = expanded === order.id;
         const totalItems = order.items.reduce((s, i) => s + i.quantity, 0);
