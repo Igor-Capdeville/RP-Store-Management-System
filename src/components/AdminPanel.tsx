@@ -66,6 +66,70 @@ export default function AdminPanel({ users: initialUsers, products: initialProdu
   const [editingProduct, setEditingProduct] = useState<string | null>(null);
   const [editPrices, setEditPrices] = useState<{ ourPrice: string; defaultPrice: string }>({ ourPrice: "", defaultPrice: "" });
 
+  const [isUserModalOpen, setIsUserModalOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [userFormData, setUserFormData] = useState({ name: "", email: "", password: "", role: "EMPLOYEE" as Role });
+
+  async function saveUser() {
+    setSaving("modal");
+    try {
+      const isEdit = !!editingUser;
+      const url = isEdit ? `/api/users/${editingUser.id}` : "/api/users";
+      const method = isEdit ? "PATCH" : "POST";
+
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(userFormData),
+      });
+
+      if (res.ok) {
+        const { user } = await res.json();
+        if (isEdit) {
+          setUsers((prev) => prev.map((u) => (u.id === user.id ? user : u)));
+        } else {
+          setUsers((prev) => [...prev, user]);
+        }
+        closeUserModal();
+      } else {
+        const data = await res.json();
+        alert(data.error || "Failed to save user");
+      }
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  async function deleteUser(userId: string) {
+    if (!confirm("Are you sure you want to PERMANENTLY delete this user? This cannot be undone.")) return;
+    setSaving(userId);
+    try {
+      const res = await fetch(`/api/users/${userId}`, { method: "DELETE" });
+      if (res.ok) {
+        setUsers((prev) => prev.filter((u) => u.id !== userId));
+      }
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  function openAddUser() {
+    setEditingUser(null);
+    setUserFormData({ name: "", email: "", password: "", role: "EMPLOYEE" });
+    setIsUserModalOpen(true);
+  }
+
+  function openEditUser(user: User) {
+    setEditingUser(user);
+    setUserFormData({ name: user.name || "", email: user.email || "", password: "", role: user.role });
+    setIsUserModalOpen(true);
+  }
+
+  function closeUserModal() {
+    setIsUserModalOpen(false);
+    setEditingUser(null);
+  }
+
   async function updateUserRole(userId: string, role: Role) {
     setSaving(userId);
     try {
@@ -185,62 +249,67 @@ export default function AdminPanel({ users: initialUsers, products: initialProdu
 
       {/* USERS TAB */}
       {tab === "users" && (
-        <div className="overflow-x-auto rounded border border-leather-light">
-          <table className="w-full font-typewriter text-sm">
-            <thead className="bg-leather text-parchment">
-              <tr>
-                <th className="text-left px-3 py-2 font-rye font-normal">Name</th>
-                <th className="text-left px-3 py-2 font-rye font-normal">Email</th>
-                <th className="text-center px-3 py-2 font-rye font-normal">Role</th>
-                <th className="text-center px-3 py-2 font-rye font-normal">Status</th>
-                <th className="text-center px-3 py-2 font-rye font-normal">Joined</th>
-                {currentUserRole === "ADMIN" && <th className="px-3 py-2"></th>}
-              </tr>
-            </thead>
-            <tbody>
-              {users.map((user, idx) => (
-                <tr key={user.id} className={`border-t border-leather-light ${idx % 2 === 0 ? "bg-parchment" : "bg-parchment-dark"}`}>
-                  <td className="px-3 py-2 text-leather-dark font-semibold">{user.name ?? "—"}</td>
-                  <td className="px-3 py-2 text-leather text-xs">{user.email}</td>
-                  <td className="px-3 py-2 text-center">
-                    {currentUserRole === "ADMIN" ? (
-                      <select
-                        value={user.role}
-                        disabled={saving === user.id}
-                        onChange={(e) => updateUserRole(user.id, e.target.value as Role)}
-                        className="bg-parchment border border-leather-light rounded px-2 py-0.5 font-typewriter text-xs focus:border-leather outline-none"
-                      >
-                        {(["NONE", "EMPLOYEE", "MANAGER", "ADMIN"] as Role[]).map((r) => (
-                          <option key={r} value={r}>{ROLE_LABELS[r]}</option>
-                        ))}
-                      </select>
-                    ) : (
-                      <span className="text-xs">{ROLE_LABELS[user.role]}</span>
-                    )}
-                  </td>
-                  <td className="px-3 py-2 text-center">
-                    <span className={`text-xs px-2 py-0.5 rounded ${user.disabled ? "bg-rust/20 text-rust" : "bg-leather/20 text-leather-dark"}`}>
-                      {user.disabled ? "Suspended" : "Active"}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2 text-center text-leather/60 text-xs">
-                    {new Date(user.createdAt).toLocaleDateString()}
-                  </td>
-                  {currentUserRole === "ADMIN" && (
-                    <td className="px-3 py-2 text-center">
-                      <button
-                        onClick={() => toggleUserDisabled(user.id, !user.disabled)}
-                        disabled={saving === user.id}
-                        className="text-xs underline text-leather hover:text-rust disabled:opacity-50"
-                      >
-                        {user.disabled ? "Reinstate" : "Suspend"}
-                      </button>
-                    </td>
-                  )}
+        <div className="space-y-3">
+          <div className="flex justify-end pr-1">
+            <button
+              onClick={openAddUser}
+              className="px-3 py-1.5 bg-leather text-parchment font-rye text-xs rounded shadow-sm hover:bg-leather-dark transition-all transform hover:-translate-y-0.5"
+            >
+              + Register Staff
+            </button>
+          </div>
+          <div className="overflow-x-auto rounded border border-leather-light">
+            <table className="w-full font-typewriter text-sm">
+              <thead className="bg-leather text-parchment">
+                <tr>
+                  <th className="text-left px-3 py-2 font-rye font-normal">Name</th>
+                  <th className="text-left px-3 py-2 font-rye font-normal">Email</th>
+                  <th className="text-center px-3 py-2 font-rye font-normal">Role</th>
+                  <th className="text-center px-3 py-2 font-rye font-normal">Status</th>
+                  <th className="text-center px-3 py-2 font-rye font-normal">Joined</th>
+                  <th className="px-3 py-2"></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {users.map((user, idx) => (
+                  <tr key={user.id} className={`border-t border-leather-light ${idx % 2 === 0 ? "bg-parchment" : "bg-parchment-dark"}`}>
+                    <td className="px-3 py-2 text-leather-dark font-semibold">{user.name ?? "—"}</td>
+                    <td className="px-3 py-2 text-leather text-xs">{user.email}</td>
+                    <td className="px-3 py-2 text-center text-xs">
+                      {ROLE_LABELS[user.role]}
+                    </td>
+                    <td className="px-3 py-2 text-center">
+                      <span className={`text-xs px-2 py-0.5 rounded ${user.disabled ? "bg-rust/20 text-rust" : "bg-leather/20 text-leather-dark"}`}>
+                        {user.disabled ? "Suspended" : "Active"}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 text-center text-leather/60 text-xs">
+                      {new Date(user.createdAt).toLocaleDateString()}
+                    </td>
+                    <td className="px-3 py-2 text-center">
+                      <div className="flex justify-center gap-2">
+                        <button
+                          onClick={() => openEditUser(user)}
+                          className="text-xs text-leather hover:text-leather-dark underline"
+                        >
+                          Edit
+                        </button>
+                        {currentUserRole === "ADMIN" && user.id !== users.find(u => u.email === "admin@blacksmith.com")?.id && (
+                          <button
+                            onClick={() => deleteUser(user.id)}
+                            disabled={saving === user.id}
+                            className="text-xs text-rust hover:text-ink underline disabled:opacity-50"
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
@@ -328,7 +397,7 @@ export default function AdminPanel({ users: initialUsers, products: initialProdu
                 <th className="text-center px-3 py-2 font-rye font-normal">Items</th>
                 <th className="text-right px-3 py-2 font-rye font-normal">Total</th>
                 <th className="text-center px-3 py-2 font-rye font-normal">Deposit</th>
-                 <th className="text-center px-3 py-2 font-rye font-normal">Status</th>
+                <th className="text-center px-3 py-2 font-rye font-normal">Status</th>
                 <th className="text-center px-3 py-2 font-rye font-normal">Date</th>
                 <th className="px-3 py-2"></th>
               </tr>
@@ -361,7 +430,7 @@ export default function AdminPanel({ users: initialUsers, products: initialProdu
                       ))}
                     </select>
                   </td>
-                   <td className="px-3 py-2 text-center text-leather/60 text-xs">
+                  <td className="px-3 py-2 text-center text-leather/60 text-xs">
                     {new Date(order.createdAt).toLocaleDateString()}
                   </td>
                   <td className="px-3 py-2 text-center">
@@ -383,6 +452,86 @@ export default function AdminPanel({ users: initialUsers, products: initialProdu
               )}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* User Modal */}
+      {isUserModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/60 backdrop-blur-sm">
+          <div className="bg-parchment w-full max-w-md rounded-lg shadow-2xl border-4 border-leather overflow-hidden animate-in fade-in zoom-in duration-200">
+            <div className="bg-leather px-6 py-4 flex justify-between items-center">
+              <h3 className="font-rye text-parchment text-xl">
+                {editingUser ? "Edit Personnel" : "New Staff Registration"}
+              </h3>
+              <button onClick={closeUserModal} className="text-parchment/60 hover:text-parchment">✕</button>
+            </div>
+            
+            <div className="p-6 space-y-4 font-typewriter">
+              <div>
+                <label className="block text-xs uppercase tracking-widest text-leather/60 mb-1">Full Name</label>
+                <input
+                  type="text"
+                  value={userFormData.name}
+                  onChange={(e) => setUserFormData(p => ({ ...p, name: e.target.value }))}
+                  className="w-full bg-parchment border-2 border-leather-light rounded px-3 py-2 text-leather-dark outline-none focus:border-leather"
+                  placeholder="e.g. Arthur Morgan"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs uppercase tracking-widest text-leather/60 mb-1">Email Address</label>
+                <input
+                  type="email"
+                  value={userFormData.email}
+                  onChange={(e) => setUserFormData(p => ({ ...p, email: e.target.value }))}
+                  className="w-full bg-parchment border-2 border-leather-light rounded px-3 py-2 text-leather-dark outline-none focus:border-leather"
+                  placeholder="staff@blacksmith.com"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs uppercase tracking-widest text-leather/60 mb-1">
+                  {editingUser ? "New Password (Optional)" : "Password"}
+                </label>
+                <input
+                  type="password"
+                  value={userFormData.password}
+                  onChange={(e) => setUserFormData(p => ({ ...p, password: e.target.value }))}
+                  className="w-full bg-parchment border-2 border-leather-light rounded px-3 py-2 text-leather-dark outline-none focus:border-leather"
+                  placeholder={editingUser ? "Leave blank to keep current" : "Min. 6 characters"}
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs uppercase tracking-widest text-leather/60 mb-1">Role & Rank</label>
+                <select
+                  value={userFormData.role}
+                  onChange={(e) => setUserFormData(p => ({ ...p, role: e.target.value as Role }))}
+                  className="w-full bg-parchment border-2 border-leather-light rounded px-3 py-2 text-leather-dark outline-none focus:border-leather"
+                >
+                  {(["NONE", "EMPLOYEE", "MANAGER", "ADMIN"] as Role[]).map((r) => (
+                    <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="pt-4 flex gap-3">
+                <button
+                  onClick={saveUser}
+                  disabled={saving === "modal"}
+                  className="flex-1 bg-leather text-parchment font-rye py-3 rounded shadow hover:bg-leather-dark disabled:opacity-50 transition-all active:transform active:scale-95"
+                >
+                  {saving === "modal" ? "Writing to Ledger..." : editingUser ? "Update Record" : "Enlist Personnel"}
+                </button>
+                <button
+                  onClick={closeUserModal}
+                  className="px-6 border-2 border-leather-light text-leather font-rye rounded hover:bg-parchment-dark transition-all"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>
